@@ -7,6 +7,10 @@ export async function runExtraction(
   context: ExtractionContext,
   now: () => Date = () => new Date(),
 ): Promise<ExtractionRun> {
+  if (context.sources.length === 0) {
+    throw new Error("At least one extraction source is required.");
+  }
+
   const startedAt = now().toISOString();
   const results: ExtractionResult[] = [];
 
@@ -15,16 +19,14 @@ export async function runExtraction(
     results.push(await adapter.extract(source, context));
   }
 
-  const identities = new Set(results.map(({ modpack }) =>
-    [modpack.id, modpack.minecraftVersion, modpack.loader.id, modpack.loader.version ?? ""].join("|"),
-  ));
+  const identities = new Set(results.map(({ modpack }) => JSON.stringify({
+    id: modpack.id,
+    minecraftVersion: modpack.minecraftVersion,
+    loader: modpack.loader,
+    mods: [...modpack.mods].sort((a, b) => a.id.localeCompare(b.id) || (a.version ?? "").localeCompare(b.version ?? "")),
+  })));
   if (identities.size > 1) {
     throw new Error("Extraction sources describe different modpack identities; refusing to merge datasets.");
-  }
-
-  const first = results[0];
-  if (!first) {
-    throw new Error("At least one extraction source is required.");
   }
 
   const itemById = new Map(first.items.map((item) => [item.id, item]));
@@ -39,6 +41,7 @@ export async function runExtraction(
           code: "conflicting-item-definition",
           message: `Multiple sources provide different definitions for ${item.id}; the first definition was retained.`,
           severity: "warning",
+          sourceId: context.sources[results.indexOf(result)]?.id,
         });
         continue;
       }
@@ -51,6 +54,7 @@ export async function runExtraction(
           code: "conflicting-recipe-definition",
           message: `Multiple sources provide different definitions for recipe ${recipe.id}; the first definition was retained.`,
           severity: "warning",
+          sourceId: context.sources[results.indexOf(result)]?.id,
         });
         continue;
       }
