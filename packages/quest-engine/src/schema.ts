@@ -5,6 +5,7 @@ export type ObjectiveType =
   | "item_obtain"
   | "item_craft"
   | "recipe_unlock"
+  | "recipe_craft"
   | "technology_unlock"
   | "dimension_reach"
   | "structure_visit"
