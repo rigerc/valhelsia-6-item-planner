@@ -12,6 +12,10 @@ export interface ExtractionSource {
 export interface ExtractionContext {
   sources: ExtractionSource[];
   options: Record<string, string | number | boolean>;
+  /** Must be supplied by the caller; extraction never guesses pack or loader identity. */
+  modpackIdentity?: ModpackIdentity;
+  /** Host-provided I/O keeps the engine independent of Node, browser, and archive APIs. */
+  readText?: (source: ExtractionSource, relativePath: string) => Promise<string>;
 }
 
 export interface ExtractionDiagnostic {
