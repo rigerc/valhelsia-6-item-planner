@@ -1,6 +1,6 @@
 import { normalizeItem, normalizeRecipe } from "../../knowledge-graph/src/normalize";
 import type { LegacyItemInput, LegacyRecipeInput } from "../../knowledge-graph/src/normalize";
-import type { SourceEvidence } from "../../knowledge-graph/src/schema";
+import type { KnowledgeItem, SourceEvidence } from "../../knowledge-graph/src/schema";
 import type {
   ExtractionAdapter,
   ExtractionContext,
@@ -42,6 +42,20 @@ function isLegacyRecipe(value: unknown): value is LegacyRecipeInput {
   return validIngredients(value.inputs)
     && validIngredients(value.outputs)
     && (value.machine === undefined || typeof value.machine === "string");
+}
+
+function fingerprintRecipe(recipe: LegacyRecipeInput): string {
+  const serialized = JSON.stringify({
+    type: recipe.type,
+    machine: recipe.machine ?? null,
+    inputs: recipe.inputs,
+    outputs: recipe.outputs,
+  });
+  let hash = 2166136261;
+  for (let index = 0; index < serialized.length; index += 1) {
+    hash = Math.imul(hash ^ serialized.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 export class PlannerJsonAdapter implements ExtractionAdapter {
@@ -113,9 +127,47 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
         });
         return [];
       }
-      return [normalizeItem({ ...entry, tags: itemTags.get(entry.id) ?? entry.tags ?? [] }, evidence("items.json"))];
+      return [normalizeItem({ ...entry, tags: [...new Set(itemTags.get(entry.id) ?? entry.tags ?? [])] }, evidence("items.json"))];
     });
 
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+    const missingTagMembers = new Set<string>();
+    for (const members of validTags.values()) {
+      for (const member of members) {
+        if (!itemsById.has(member)) missingTagMembers.add(member);
+      }
+    }
+
+    // The exported item catalogue is recipe-oriented and omits many tag-only members.
+    // Preserve those references as explicit unknown entities instead of dropping them.
+    for (const id of missingTagMembers) {
+      const namespace = id.split(":")[0] || "minecraft";
+      const placeholder: KnowledgeItem = {
+        id,
+        kind: "unknown",
+        namespace,
+        modId: namespace,
+        tags: [...new Set(itemTags.get(id) ?? [])],
+        evidence: [{
+          source: source.id,
+          locator: "tags.json",
+          confidence: 0.6,
+        }],
+      };
+      itemsById.set(id, placeholder);
+    }
+
+    if (missingTagMembers.size > 0) {
+      diagnostics.push({
+        code: "tag-members-added-as-placeholders",
+        message: `Added ${missingTagMembers.size} unknown item placeholders for tag members absent from items.json.`,
+        severity: "info",
+        sourceId: source.id,
+        locator: "tags.json",
+      });
+    }
+
+    const recipeFingerprints = new Map<string, number>();
     const recipes = rawRecipes.flatMap((entry, index) => {
       if (!isLegacyRecipe(entry)) {
         diagnostics.push({
@@ -127,27 +179,17 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
         });
         return [];
       }
-      return [normalizeRecipe(entry, evidence("recipes.json"))];
+      const fingerprint = fingerprintRecipe(entry);
+      const baseId = `${entry.id}#${fingerprint}`;
+      const occurrence = recipeFingerprints.get(baseId) ?? 0;
+      recipeFingerprints.set(baseId, occurrence + 1);
+      const canonicalId = occurrence === 0 ? baseId : `${baseId}-${occurrence + 1}`;
+      return [normalizeRecipe({ ...entry, canonicalId }, evidence("recipes.json"))];
     });
-
-    const knownItemIds = new Set(items.map(({ id }) => id));
-    for (const [tagId, members] of validTags) {
-      for (const member of members) {
-        if (!knownItemIds.has(member)) {
-          diagnostics.push({
-            code: "tag-member-not-extracted",
-            message: `Tag ${tagId} references ${member}, which is absent from items.json.`,
-            severity: "warning",
-            sourceId: source.id,
-            locator: "tags.json",
-          });
-        }
-      }
-    }
 
     return {
       modpack: context.modpackIdentity,
-      items,
+      items: [...itemsById.values()],
       recipes,
       evidence: [evidence("items.json"), evidence("recipes.json"), evidence("tags.json")],
       diagnostics,
