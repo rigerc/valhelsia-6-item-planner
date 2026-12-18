@@ -45,3 +45,18 @@ The importer reports detected JAR and datapack JSON file counts. It does not yet
 ## Domain packages
 
 The canonical extraction, knowledge graph, quest opportunity, and quest JSON export packages live under `packages/`. Their contracts remain independent of the React presentation layer. See [packages/README.md](packages/README.md) for package boundaries and domain behavior.
+
+## Absolute-path import and JAR inspection
+
+Run the planner on the same machine that stores the Minecraft instance:
+
+```bash
+npm install
+npm run dev
+```
+
+The **Local instance path** field accepts an absolute path to an installed instance or extracted modpack directory. The Vite Node host calls the existing `discoverModpackInstance()` and `discoverDatapacksInInstance()` services to inspect the folder directly.
+
+JAR inspection reads only recognized metadata entries from each archive (Forge/NeoForge `mods.toml`, Fabric `fabric.mod.json`, and Quilt `quilt.mod.json`). It reports mod IDs, names, versions, loader metadata format, dependency declarations, and per-archive diagnostics without extracting JAR files to disk. Datapack discovery includes instance/world datapack directories and supported datapack ZIPs.
+
+This endpoint is intended for a local development/preview host. It binds Vite to loopback (`127.0.0.1`) rather than exposing filesystem access to the network. The browser UI cannot access arbitrary local paths directly; path inspection is performed by the Node process running the planner. For a remote deployment, do not expose this endpoint without adding authentication, authorization, and path allowlisting.
