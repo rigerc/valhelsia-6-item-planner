@@ -176,7 +176,7 @@ function commonRequiredDependencies(transitions: ProgressionTransition[]): strin
 }
 
 function questIdFor(itemId: string): string {
-  return `opportunity.${itemId.replace(/[^a-zA-Z0-9_.-]+/g, ".").replace(/^\.+|\.+$/g, "")}`;
+  return `opportunity.${encodeURIComponent(itemId)}`;
 }
 
 function slug(value: string): string {
