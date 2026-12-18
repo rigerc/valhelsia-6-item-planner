@@ -99,9 +99,9 @@ export function discoverQuestOpportunities(
       },
       {
         id: "use_recipe_" + slug(transition.recipeId),
-        type: "recipe_unlock",
+        type: "recipe_craft",
         target: transition.recipeId,
-        description: `Use the ${transition.recipeId} production path.`,
+        description: `Craft the target using recipe ${transition.recipeId}.`,
         evidence: transition.evidenceSources.map((source) => ({
           source,
           confidence: transition.confidence,
