@@ -29,6 +29,11 @@ export async function runExtraction(
     throw new Error("Extraction sources describe different modpack identities; refusing to merge datasets.");
   }
 
+  const first = results[0];
+  if (!first) {
+    throw new Error("Extraction produced no results.");
+  }
+
   const itemById = new Map(first.items.map((item) => [item.id, item]));
   const recipeById = new Map(first.recipes.map((recipe) => [recipe.id, recipe]));
   const diagnostics: ExtractionDiagnostic[] = [];
