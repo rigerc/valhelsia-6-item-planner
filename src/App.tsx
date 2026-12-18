@@ -9,6 +9,7 @@ import type { KnowledgeItem, KnowledgeRecipe } from "../packages/knowledge-graph
 import type { CanonicalQuest } from "../packages/quest-engine/src/schema";
 import { exportQuestJson, importQuestJson } from "../packages/quest-export/json/index";
 import { importLocalModpack } from "./lib/local-import";
+import { inspectLocalModpackPath, type LocalHostInspection } from "./lib/local-host";
 
 type Page = "overview" | "quests" | "items" | "recipes" | "planner";
 const navigation: { id: Page; label: string; icon: typeof Compass }[] = [
@@ -29,7 +30,13 @@ export default function App() {
   const [targetItem, setTargetItem] = useState("minecraft:iron_ingot");
   const [completed, setCompleted] = useState<string[]>([]);
   const [mobileNav, setMobileNav] = useState(false);
-  const [importedQuests, setImportedQuests] = useState<CanonicalQuest[] | null>(null);\n  const folderInput = useRef<HTMLInputElement>(null);\n  const [folderImportNote, setFolderImportNote] = useState("");\n  const [folderImportError, setFolderImportError] = useState("");
+  const [importedQuests, setImportedQuests] = useState<CanonicalQuest[] | null>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [folderImportNote, setFolderImportNote] = useState("");
+  const [folderImportError, setFolderImportError] = useState("");
+  const [instancePath, setInstancePath] = useState("");
+  const [pathInspection, setPathInspection] = useState<LocalHostInspection | null>(null);
+  const [pathLoading, setPathLoading] = useState(false);
 
   useEffect(() => {
     loadPlannerData().then(setData).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))).finally(() => setLoading(false));
@@ -37,7 +44,8 @@ export default function App() {
   useEffect(() => {
     try { setCompleted(JSON.parse(localStorage.getItem("v6-completed-quests") ?? "[]") as string[]); } catch { setCompleted([]); }
   }, []);
-  useEffect(() => { localStorage.setItem("v6-completed-quests", JSON.stringify(completed)); }, [completed]);\n  useEffect(() => { folderInput.current?.setAttribute("webkitdirectory", ""); folderInput.current?.setAttribute("directory", ""); }, []);
+  useEffect(() => { localStorage.setItem("v6-completed-quests", JSON.stringify(completed)); }, [completed]);
+  useEffect(() => { folderInput.current?.setAttribute("webkitdirectory", ""); folderInput.current?.setAttribute("directory", ""); }, []);
 
   const quests = importedQuests ?? data?.opportunities.quests ?? [];
   const pageTitle = navigation.find((entry) => entry.id === page)?.label ?? "Overview";
@@ -50,7 +58,34 @@ export default function App() {
     anchor.href = url; anchor.download = "valhelsia-6-quests.json"; anchor.click();
     URL.revokeObjectURL(url);
   };
-  const importFolder = async (files: FileList | null) => {\n    if (!files?.length || !data) return;\n    setFolderImportError("");\n    try {\n      const result = await importLocalModpack(files, data);\n      setData(result.data);\n      setFolderImportNote(`${result.folderName}: ${result.sourceType.replaceAll("-", " ")} · ${result.jarCount} JARs detected${result.usedLocalDataset ? " · local item/recipe dataset loaded" : ""}`);\n      setFolderImportError(result.notes.join(" "));\n      setPage("overview");\n    } catch (reason) {\n      setFolderImportError(reason instanceof Error ? reason.message : String(reason));\n    }\n  };\n\n  const importJson = async (file?: File) => {
+  const importFolder = async (files: FileList | null) => {
+    if (!files?.length || !data) return;
+    setFolderImportError("");
+    try {
+      const result = await importLocalModpack(files, data);
+      setData(result.data);
+      setFolderImportNote(`${result.folderName}: ${result.sourceType.replaceAll("-", " ")} · ${result.jarCount} JARs detected${result.usedLocalDataset ? " · local item/recipe dataset loaded" : ""}`);
+      setFolderImportError(result.notes.join(" "));
+      setPage("overview");
+    } catch (reason) {
+      setFolderImportError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const inspectPath = async () => {
+    if (!instancePath.trim()) { setFolderImportError("Enter an absolute path to a Minecraft instance or modpack folder."); return; }
+    setPathLoading(true); setFolderImportError(""); setPathInspection(null);
+    try {
+      const result = await inspectLocalModpackPath(instancePath.trim());
+      setPathInspection(result);
+      if (result.identity) setData((current) => current ? { ...current, dataset: { ...current.dataset, modpack: result.identity! } } : current);
+      setFolderImportNote(`${result.instancePath} · ${result.mods.length} mods inspected · ${result.datapacks.packs.length} datapacks scanned`);
+      setPage("overview");
+    } catch (reason) { setFolderImportError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setPathLoading(false); }
+  };
+
+  const importJson = async (file?: File) => {
     if (!file) return;
     try {
       const doc = importQuestJson(await file.text());
@@ -74,7 +109,7 @@ export default function App() {
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation"/>}
       <main className="main-area">
         <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={19}/></button><div className="breadcrumbs">VALHELSIA 6 <ChevronRight size={14}/> <b>{pageTitle.toUpperCase()}</b></div><div className="top-actions"><div className="global-search"><Search size={16}/><input value={query} onChange={(event) => { setQuery(event.target.value); if (page === "overview") setPage("items"); }} placeholder="Search items, recipes..." /><kbd>⌘ K</kbd></div><span className="top-divider"/><button className="icon-button" title="Import local modpack folder" onClick={() => folderInput.current?.click()}><FolderOpen size={18}/></button><input ref={folderInput} className="folder-input" type="file" multiple onChange={(event) => { void importFolder(event.target.files); event.target.value = ""; }} aria-label="Select a local modpack folder"/><button className="icon-button" title="Export quests as JSON" onClick={exportJson}><Download size={18}/></button><label className="icon-button import-button" title="Import quest JSON"><ArrowDownToLine size={18}/><input type="file" accept="application/json,.json" onChange={(event) => void importJson(event.target.files?.[0])}/></label></div></header>
-        <div className="page-content">{(folderImportNote || folderImportError) && <div className={`import-notice ${folderImportError ? "has-warning" : ""}`}><FolderOpen size={15}/><span>{folderImportNote}{folderImportError ? ` — ${folderImportError}` : ""}</span><button className="icon-button" onClick={() => { setFolderImportNote(""); setFolderImportError(""); }} aria-label="Dismiss import notice"><X size={15}/></button></div>}
+        <div className="page-content"><section className="path-import-panel"><div><b>Local instance path</b><small>Node host · JAR metadata inspection</small></div><input value={instancePath} onChange={(event) => setInstancePath(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void inspectPath(); }} placeholder="/path/to/.minecraft or modpack instance" aria-label="Local Minecraft instance path"/><button className="button secondary" onClick={() => void inspectPath()} disabled={pathLoading}>{pathLoading ? "Inspecting…" : "Inspect path"}</button></section>{pathInspection && <section className="path-inspection-results"><div className="path-result-stats"><span><b>{pathInspection.mods.length}</b> mods inspected</span><span><b>{pathInspection.datapacks.packs.length}</b> datapacks</span><span><b>{pathInspection.datapacks.recipes}</b> datapack recipes</span><span><b>{pathInspection.datapacks.tags}</b> datapack tags</span></div><div className="path-mod-list">{pathInspection.mods.slice(0, 30).map((mod) => <div key={`${mod.id}:${mod.archivePath}`}><b>{mod.name ?? mod.id}</b><small>{mod.id} · {mod.version ?? "version unknown"} · {mod.format}</small></div>)}</div>{pathInspection.mods.length > 30 && <small>Showing 30 of {pathInspection.mods.length} detected mods.</small>}</section>}{(folderImportNote || folderImportError) && <div className={`import-notice ${folderImportError ? "has-warning" : ""}`}><FolderOpen size={15}/><span>{folderImportNote}{folderImportError ? ` — ${folderImportError}` : ""}</span><button className="icon-button" onClick={() => { setFolderImportNote(""); setFolderImportError(""); }} aria-label="Dismiss import notice"><X size={15}/></button></div>}
           {page === "overview" && <Overview data={data} quests={quests} completed={completed} onNavigate={setPage} onSelectItem={(id) => { setSelectedItem(id); setPage("items"); }} />}
           {page === "quests" && <QuestBoard quests={quests} completed={completed} onToggle={toggleQuest} query={query} onClearQuery={() => setQuery("")} />}
           {page === "items" && <ItemCatalogue data={data} query={query} onQuery={setQuery} selectedItem={selectedItem} onSelect={setSelectedItem} />}
