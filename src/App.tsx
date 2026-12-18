@@ -7,7 +7,8 @@ import {
 import { loadPlannerData, type PlannerData } from "./lib/dataset";
 import type { KnowledgeItem, KnowledgeRecipe } from "../packages/knowledge-graph/src/schema";
 import type { CanonicalQuest } from "../packages/quest-engine/src/schema";
-import { exportQuestJson, importQuestJson } from "../packages/quest-export/json/index";\nimport { importLocalModpack } from "./lib/local-import";
+import { exportQuestJson, importQuestJson } from "../packages/quest-export/json/index";
+import { importLocalModpack } from "./lib/local-import";
 
 type Page = "overview" | "quests" | "items" | "recipes" | "planner";
 const navigation: { id: Page; label: string; icon: typeof Compass }[] = [
