@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import * as assert from "node:assert/strict";
+import { test } from "node:test";
 import { ExtractionAdapterRegistry } from "../src/registry";
 import { PlannerJsonAdapter } from "../src/planner-json-adapter";
 import { runExtraction } from "../src/pipeline";
