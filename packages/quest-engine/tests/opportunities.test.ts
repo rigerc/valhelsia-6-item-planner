@@ -25,14 +25,14 @@ function fixture(): KnowledgeDataset {
 
 test("discovers portable quest opportunities and preserves alternative recipe paths", () => {
   const result = discoverQuestOpportunities(fixture());
-  const alloy = result.quests.find((quest) => quest.id === "opportunity.example.alloy");
+  const alloy = result.quests.find((quest) => quest.id === "opportunity.example%3Aalloy");
   assert.ok(alloy);
   assert.equal(alloy.compatibility.modpackId, "fixture-pack");
   assert.equal(alloy.metadata.generation, "derived");
   assert.equal(alloy.metadata.reviewStatus, "suggested");
   assert.equal(alloy.objectives[0]?.type, "item_craft");
   assert.equal(alloy.alternativeCompletion?.length, 1);
-  assert.equal(result.quests.some((quest) => quest.id === "opportunity.minecraft.plank"), true);
+  assert.equal(result.quests.some((quest) => quest.id === "opportunity.minecraft%3Aplank"), true);
   assert.ok(result.diagnostics.some((entry) => entry.code === "missing-item" && entry.target === "example:unknown"));
 });
 
