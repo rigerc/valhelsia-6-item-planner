@@ -28,7 +28,8 @@ function isLegacyItem(value: unknown): value is LegacyItemInput {
   return isRecord(value)
     && typeof value.id === "string"
     && typeof value.name === "string"
-    && typeof value.mod === "string";
+    && typeof value.mod === "string"
+    && (value.tags === undefined || (Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string")));
 }
 
 function isLegacyRecipe(value: unknown): value is LegacyRecipeInput {
@@ -36,8 +37,11 @@ function isLegacyRecipe(value: unknown): value is LegacyRecipeInput {
   const validIngredients = (entries: unknown): boolean => Array.isArray(entries)
     && entries.every((entry) => isRecord(entry)
       && typeof entry.item === "string"
-      && typeof entry.count === "number");
-  return validIngredients(value.inputs) && validIngredients(value.outputs);
+      && typeof entry.count === "number"
+      && (entry.alternatives === undefined || (Array.isArray(entry.alternatives) && entry.alternatives.every((alternative) => typeof alternative === "string"))));
+  return validIngredients(value.inputs)
+    && validIngredients(value.outputs)
+    && (value.machine === undefined || typeof value.machine === "string");
 }
 
 export class PlannerJsonAdapter implements ExtractionAdapter {
