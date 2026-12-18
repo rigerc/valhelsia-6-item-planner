@@ -102,24 +102,27 @@ export function inferProgression(dataset: KnowledgeDataset): ProgressionGraph {
   }
 
   const cyclic = findCyclicNodes(graph);
-  const stages = new Map<string, number>();
+  const stages = new Map<string, number | null>();
   const visiting = new Set<string>();
-  const stageOf = (id: string): number => {
-    const cached = stages.get(id);
-    if (cached !== undefined) return cached;
-    if (cyclic.has(id) || visiting.has(id)) return 0;
+  const stageOf = (id: string): number | null => {
+    if (stages.has(id)) return stages.get(id)!;
+    if (cyclic.has(id) || visiting.has(id)) return null;
     visiting.add(id);
     const candidates = producers.get(id) ?? [];
-    let stage = 0;
+    let stage: number | null = 0;
     if (candidates.length > 0) {
       const candidateStages = candidates.map((recipe) => {
-        const inputStages = recipe.inputs.flatMap((input) => {
+        // Each ingredient group is conjunctive with the others, while the
+        // primary ingredient and its alternatives are mutually substitutable.
+        const groupStages = recipe.inputs.map((input) => {
           const ids = [input.id, ...(input.alternatives ?? [])].filter((value) => !value.startsWith("#"));
-          return ids.map((inputId) => stageOf(inputId));
+          const knownStages = ids.map(stageOf).filter((value): value is number => value !== null);
+          return knownStages.length ? Math.min(...knownStages) : null;
         });
-        return inputStages.length ? Math.max(...inputStages) + 1 : 0;
-      });
-      stage = Math.min(...candidateStages);
+        if (groupStages.some((value) => value === null)) return null;
+        return groupStages.length ? Math.max(...groupStages as number[]) + 1 : 0;
+      }).filter((value): value is number => value !== null);
+      stage = candidateStages.length ? Math.min(...candidateStages) : null;
     }
     visiting.delete(id);
     stages.set(id, stage);
@@ -160,7 +163,7 @@ export function inferProgression(dataset: KnowledgeDataset): ProgressionGraph {
     }
     return {
       itemId,
-      stage: cyclic.has(itemId) ? null : stageOf(itemId),
+      stage: stageOf(itemId),
       obtainableWithoutCrafting: itemProducers.length === 0,
       producerRecipeIds: itemProducers.map((recipe) => recipe.id).sort(),
     };
