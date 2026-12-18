@@ -78,7 +78,7 @@ export default function App() {
     try {
       const result = await inspectLocalModpackPath(instancePath.trim());
       setPathInspection(result);
-      if (result.identity) setData((current) => current ? { ...current, dataset: { ...current.dataset, modpack: result.identity! } } : current);
+      setData((current) => current ? { ...current, dataset: { ...current.dataset, modpack: { ...(result.identity ?? current.dataset.modpack), mods: result.mods.map(({ id, version }) => ({ id, ...(version ? { version } : {}) })) } } } : current);
       setFolderImportNote(`${result.instancePath} · ${result.mods.length} mods inspected · ${result.datapacks.packs.length} datapacks scanned`);
       setPage("overview");
     } catch (reason) { setFolderImportError(reason instanceof Error ? reason.message : String(reason)); }
