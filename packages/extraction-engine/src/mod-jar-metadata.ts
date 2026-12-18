@@ -63,8 +63,8 @@ function parseForgeMetadata(input: ModJarMetadataInput, text: string, format: "f
     if (!id) continue;
     const dependencies: InstalledModDependency[] = [];
     for (const dependencySection of sections) {
-      if (!dependencySection.name.startsWith(`dependencies.\${id}`)) continue;
-      const dependencyId = dependencySection.name.slice(`dependencies.\${id}`.length).replace(/^\./, "");
+      if (!dependencySection.name.startsWith(`dependencies.${id}`)) continue;
+      const dependencyId = dependencySection.name.slice(`dependencies.${id}`.length).replace(/^\./, "");
       if (!dependencyId) continue;
       dependencies.push({
         modId: dependencyId,
@@ -132,12 +132,12 @@ export function discoverInstalledMods(jars: ModJarMetadataInput[]): InstalledMod
   for (const jar of jars) {
     const found = candidates.filter((candidate) => typeof jar.entries[candidate.path] === "string");
     if (found.length === 0) {
-      diagnostics.push({ code: "missing-mod-metadata", message: `No supported mod metadata entry found in "\${jar.archivePath}".`, severity: "warning", sourceId: jar.sourceId, locator: jar.archivePath });
+      diagnostics.push({ code: "missing-mod-metadata", message: `No supported mod metadata entry found in "${jar.archivePath}".`, severity: "warning", sourceId: jar.sourceId, locator: jar.archivePath });
       continue;
     }
     if (found.length > 1) diagnostics.push({
       code: "multiple-mod-metadata-formats",
-      message: `Multiple loader metadata entries found in "\${jar.archivePath}"; the most specific recognized entry is used.`,
+      message: `Multiple loader metadata entries found in "${jar.archivePath}"; the most specific recognized entry is used.`,
       severity: "info", sourceId: jar.sourceId, locator: jar.archivePath,
     });
     const selected = found[0];
@@ -147,24 +147,24 @@ export function discoverInstalledMods(jars: ModJarMetadataInput[]): InstalledMod
     else {
       const data = parseJson(raw);
       if (!data) {
-        diagnostics.push({ code: "invalid-mod-metadata", message: `Unable to parse \${selected.path} in "\${jar.archivePath}".`, severity: "warning", sourceId: jar.sourceId, locator: `\${jar.archivePath}!\${selected.path}` });
+        diagnostics.push({ code: "invalid-mod-metadata", message: `Unable to parse ${selected.path} in "${jar.archivePath}".`, severity: "warning", sourceId: jar.sourceId, locator: `${jar.archivePath}!${selected.path}` });
         continue;
       }
       parsed = selected.format === "fabric-mod-json" ? parseFabricMetadata(jar, data) : parseQuiltMetadata(jar, data);
     }
     if (parsed.length === 0) {
-      diagnostics.push({ code: "unrecognized-mod-metadata", message: `Metadata entry \${selected.path} in "\${jar.archivePath}" did not contain a recognized mod identity.`, severity: "warning", sourceId: jar.sourceId, locator: `\${jar.archivePath}!\${selected.path}` });
+      diagnostics.push({ code: "unrecognized-mod-metadata", message: `Metadata entry ${selected.path} in "${jar.archivePath}" did not contain a recognized mod identity.`, severity: "warning", sourceId: jar.sourceId, locator: `${jar.archivePath}!${selected.path}` });
       continue;
     }
     for (const mod of parsed) {
-      evidence.push({ source: jar.sourceId, locator: `\${jar.archivePath}!\${selected.path}`, confidence: 1 });
+      evidence.push({ source: jar.sourceId, locator: `${jar.archivePath}!${selected.path}`, confidence: 1 });
       const existing = byId.get(mod.id);
       if (existing) {
         diagnostics.push({
           code: existing.version === mod.version ? "duplicate-mod-id" : "conflicting-mod-id",
           message: existing.version === mod.version
-            ? `Mod "\${mod.id}" is declared by more than one archive.`
-            : `Mod "\${mod.id}" has conflicting versions "\${existing.version ?? "unknown"}" and "\${mod.version ?? "unknown"}". The first definition is retained.`,
+            ? `Mod "${mod.id}" is declared by more than one archive.`
+            : `Mod "${mod.id}" has conflicting versions "${existing.version ?? "unknown"}" and "${mod.version ?? "unknown"}". The first definition is retained.`,
           severity: "warning", sourceId: jar.sourceId, locator: jar.archivePath,
         });
         continue;
