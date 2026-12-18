@@ -34,8 +34,8 @@ export async function runExtraction(
     throw new Error("Extraction produced no results.");
   }
 
-  const itemById = new Map(first.items.map((item) => [item.id, item]));
-  const recipeById = new Map(first.recipes.map((recipe) => [recipe.id, recipe]));
+  const itemById = new Map(first.items.map((item) => [item.id, item] as const));
+  const recipeById = new Map(first.recipes.map((recipe) => [recipe.id, recipe] as const));
   const diagnostics: ExtractionDiagnostic[] = [];
 
   for (const result of results) {
