@@ -1,33 +1,32 @@
 # Domain packages
 
-This repository is being extended from exported modpack datasets into a reusable, modpack-agnostic quest-intelligence system. The current tracked root contains the exported `items.json`, `recipes.json`, `tags.json`, and `icon-index.json` datasets plus these domain packages. There is currently no root application source, package manifest, TypeScript configuration, or extraction-script directory in this branch.
+This repository is being extended from exported modpack datasets into a reusable, modpack-agnostic quest-intelligence system. The checked-in datasets remain the initial regression fixture; domain and host packages now provide the extraction foundation.
 
 ## Boundaries
 
-- `extraction-engine` coordinates source-specific adapters and emits canonical knowledge data. It does not own filesystem discovery or modpack-specific parsing.
+- `extraction-engine` coordinates source-specific adapters and emits canonical knowledge data. It does not own filesystem discovery.
 - `knowledge-graph` owns normalized modpack entities, recipes, provenance, and validation.
 - `quest-engine` owns canonical quest contracts and quest intelligence. It must not depend on FTB Quests, Better Questing, or any other consumer.
-- `quest-export` will own JSON serialization, REST exposure, and downstream adapters.
-- Extraction adapters read supported modpack sources and emit the canonical knowledge contracts.
+- `node-host` owns Node filesystem and ZIP/JAR access for inspecting local Minecraft instances.
+- `quest-export` is a planned package for JSON serialization, REST exposure, and downstream adapters.
 
-## Current status
+## Current extraction capabilities
 
-The knowledge-graph package includes canonical item/recipe contracts, a structural normalizer for the existing JSON export shapes, validation, and a public entry point. The extraction-engine package includes adapter registration, source resolution, a multi-source pipeline, conflict diagnostics, and a concrete `PlannerJsonAdapter` for `items.json`, `recipes.json`, and `tags.json`. The quest-engine package currently defines canonical quest contracts and a public entry point.
+The extraction engine includes:
 
-The host must inject file-reading behavior and explicit modpack/loader metadata. This prevents the domain packages from depending on a particular runtime or guessing pack identity from item namespaces. The adapter parses the existing exported dataset format; it does not yet discover or read raw Minecraft mod JARs, manifests, datapacks, or KubeJS directories.
+- A planner JSON adapter for the existing `items.json`, `recipes.json`, and `tags.json` exports.
+- CurseForge and Modrinth pack-manifest metadata discovery.
+- Loader-neutral normalization of Forge, NeoForge, Fabric, and Quilt mod JAR metadata.
+- Canonical item/recipe normalization, evidence, validation, and multi-source extraction orchestration.
 
-## Integration and verification status
+The Node host provides `discoverModpackInstance(instanceDirectory)`. It reads root pack manifests, recursively enumerates JARs under `mods/`, reads only supported metadata entries from ZIP archives, and joins the discovered installed mod inventory with a recognized pack identity. Archive metadata reads are bounded in size and do not extract files to disk.
 
-These packages are domain modules, not yet configured as separately published npm workspaces. A root TypeScript configuration and npm scripts now type-check the package sources, and GitHub Actions runs the type-check plus adapter regression tests on pushes and pull requests. The first fixture tests cover duplicate-output recipe preservation, tag-member placeholders, explicit modpack identity, and extraction-pipeline integration. The static export files are preserved unchanged.
+The extraction engine remains runtime-neutral. ZIP/filesystem I/O is isolated in `node-host`; parsing and canonical contracts remain in domain packages. When no supported pack manifest exists, the host returns installed mod metadata separately and does not fabricate a modpack identity.
 
-The repository still has no application source or raw modpack extraction scripts. The CI workflow has completed successfully on the current package implementation: TypeScript type-checking and all adapter regression tests passed.
+## Verification
 
-## Next migration steps
+The root npm configuration and TypeScript configuration type-check all package sources. GitHub Actions runs TypeScript checks and extraction regression tests on pushes and pull requests. Tests cover legacy dataset extraction, loader metadata formats, manifest discovery, and a temporary on-disk Minecraft instance with a generated JAR fixture.
 
-1. Add a host/CLI package with injected filesystem and archive readers.
-2. Add pack manifest and loader metadata discovery; require explicit metadata when discovery is unavailable.
-3. Add raw-source adapters for mod JAR metadata, datapacks, and KubeJS.
-4. Wire package build configuration and automated fixtures against the checked-in JSON exports.
-5. Build the knowledge graph and progression inference on top of validated canonical data.
+The repository still has no application source or raw quest-system extraction adapters. Static export files remain unchanged. The next work should build on the host's discovered mod inventory to add datapack extraction and then KubeJS-aware extraction, while keeping dynamic/script-derived definitions confidence-aware.
 
-Do not remove or rewrite any downstream planner/resolver behavior until that application code is present in this repository and covered by regression tests.
+Do not remove or rewrite downstream planner/resolver behavior until the corresponding application source is present in this repository and covered by regression tests.
