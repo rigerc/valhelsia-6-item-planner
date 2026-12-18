@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowDownToLine, ArrowRight, BookOpen, Boxes, Check, ChevronDown, ChevronRight,
   CircleHelp, ClipboardList, Compass, Download, Factory, Filter, Hammer, Layers3, Menu,
-  Package, Search, Settings2, ShieldCheck, Sparkles, Swords, X,
+  FolderOpen, Package, Search, Settings2, ShieldCheck, Sparkles, Swords, X,
 } from "lucide-react";
 import { loadPlannerData, type PlannerData } from "./lib/dataset";
 import type { KnowledgeItem, KnowledgeRecipe } from "../packages/knowledge-graph/src/schema";
 import type { CanonicalQuest } from "../packages/quest-engine/src/schema";
-import { exportQuestJson, importQuestJson } from "../packages/quest-export/json/index";
+import { exportQuestJson, importQuestJson } from "../packages/quest-export/json/index";\nimport { importLocalModpack } from "./lib/local-import";
 
 type Page = "overview" | "quests" | "items" | "recipes" | "planner";
 const navigation: { id: Page; label: string; icon: typeof Compass }[] = [
@@ -28,7 +28,7 @@ export default function App() {
   const [targetItem, setTargetItem] = useState("minecraft:iron_ingot");
   const [completed, setCompleted] = useState<string[]>([]);
   const [mobileNav, setMobileNav] = useState(false);
-  const [importedQuests, setImportedQuests] = useState<CanonicalQuest[] | null>(null);
+  const [importedQuests, setImportedQuests] = useState<CanonicalQuest[] | null>(null);\n  const folderInput = useRef<HTMLInputElement>(null);\n  const [folderImportNote, setFolderImportNote] = useState("");\n  const [folderImportError, setFolderImportError] = useState("");
 
   useEffect(() => {
     loadPlannerData().then(setData).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason))).finally(() => setLoading(false));
@@ -36,7 +36,7 @@ export default function App() {
   useEffect(() => {
     try { setCompleted(JSON.parse(localStorage.getItem("v6-completed-quests") ?? "[]") as string[]); } catch { setCompleted([]); }
   }, []);
-  useEffect(() => { localStorage.setItem("v6-completed-quests", JSON.stringify(completed)); }, [completed]);
+  useEffect(() => { localStorage.setItem("v6-completed-quests", JSON.stringify(completed)); }, [completed]);\n  useEffect(() => { folderInput.current?.setAttribute("webkitdirectory", ""); folderInput.current?.setAttribute("directory", ""); }, []);
 
   const quests = importedQuests ?? data?.opportunities.quests ?? [];
   const pageTitle = navigation.find((entry) => entry.id === page)?.label ?? "Overview";
@@ -49,7 +49,7 @@ export default function App() {
     anchor.href = url; anchor.download = "valhelsia-6-quests.json"; anchor.click();
     URL.revokeObjectURL(url);
   };
-  const importJson = async (file?: File) => {
+  const importFolder = async (files: FileList | null) => {\n    if (!files?.length || !data) return;\n    setFolderImportError("");\n    try {\n      const result = await importLocalModpack(files, data);\n      setData(result.data);\n      setFolderImportNote(`${result.folderName}: ${result.sourceType.replaceAll("-", " ")} · ${result.jarCount} JARs detected${result.usedLocalDataset ? " · local item/recipe dataset loaded" : ""}`);\n      setFolderImportError(result.notes.join(" "));\n      setPage("overview");\n    } catch (reason) {\n      setFolderImportError(reason instanceof Error ? reason.message : String(reason));\n    }\n  };\n\n  const importJson = async (file?: File) => {
     if (!file) return;
     try {
       const doc = importQuestJson(await file.text());
@@ -65,15 +65,15 @@ export default function App() {
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand"><div className="brand-mark"><Layers3 size={21}/></div><div><strong>VALHELSIA <span>6</span></strong><small>MODPACK INTELLIGENCE</small></div><button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18}/></button></div>
-        <div className="pack-selector"><div className="pack-orb">V6</div><div><b>Valhelsia 6</b><small>Minecraft 1.20.1 · Forge</small></div><ChevronDown size={15}/></div>
+        <div className="pack-selector"><div className="pack-orb">V6</div><div><b>{data.dataset.modpack.name}</b><small>Minecraft {data.dataset.modpack.minecraftVersion} · {data.dataset.modpack.loader.id}</small></div><ChevronDown size={15}/></div>
         <div className="nav-label">WORKSPACE</div>
         <nav>{navigation.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-link ${page === id ? "active" : ""}`} onClick={() => { setPage(id); setMobileNav(false); }}><Icon size={18}/><span>{label}</span>{id === "quests" && <em>{quests.length}</em>}</button>)}</nav>
         <div className="sidebar-bottom"><div className="data-status"><span className="status-dot"/><div><b>Dataset connected</b><small>{data.dataset.items.length.toLocaleString()} items indexed</small></div></div><div className="sidebar-footer">VALHELSIA INTELLIGENCE <span>v0.1.0</span></div></div>
       </aside>
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation"/>}
       <main className="main-area">
-        <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={19}/></button><div className="breadcrumbs">VALHELSIA 6 <ChevronRight size={14}/> <b>{pageTitle.toUpperCase()}</b></div><div className="top-actions"><div className="global-search"><Search size={16}/><input value={query} onChange={(event) => { setQuery(event.target.value); if (page === "overview") setPage("items"); }} placeholder="Search items, recipes..." /><kbd>⌘ K</kbd></div><span className="top-divider"/><button className="icon-button" title="Export quests as JSON" onClick={exportJson}><Download size={18}/></button><label className="icon-button import-button" title="Import quest JSON"><ArrowDownToLine size={18}/><input type="file" accept="application/json,.json" onChange={(event) => void importJson(event.target.files?.[0])}/></label></div></header>
-        <div className="page-content">
+        <header className="topbar"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={19}/></button><div className="breadcrumbs">VALHELSIA 6 <ChevronRight size={14}/> <b>{pageTitle.toUpperCase()}</b></div><div className="top-actions"><div className="global-search"><Search size={16}/><input value={query} onChange={(event) => { setQuery(event.target.value); if (page === "overview") setPage("items"); }} placeholder="Search items, recipes..." /><kbd>⌘ K</kbd></div><span className="top-divider"/><button className="icon-button" title="Import local modpack folder" onClick={() => folderInput.current?.click()}><FolderOpen size={18}/></button><input ref={folderInput} className="folder-input" type="file" multiple onChange={(event) => { void importFolder(event.target.files); event.target.value = ""; }} aria-label="Select a local modpack folder"/><button className="icon-button" title="Export quests as JSON" onClick={exportJson}><Download size={18}/></button><label className="icon-button import-button" title="Import quest JSON"><ArrowDownToLine size={18}/><input type="file" accept="application/json,.json" onChange={(event) => void importJson(event.target.files?.[0])}/></label></div></header>
+        <div className="page-content">{(folderImportNote || folderImportError) && <div className={`import-notice ${folderImportError ? "has-warning" : ""}`}><FolderOpen size={15}/><span>{folderImportNote}{folderImportError ? ` — ${folderImportError}` : ""}</span><button className="icon-button" onClick={() => { setFolderImportNote(""); setFolderImportError(""); }} aria-label="Dismiss import notice"><X size={15}/></button></div>}
           {page === "overview" && <Overview data={data} quests={quests} completed={completed} onNavigate={setPage} onSelectItem={(id) => { setSelectedItem(id); setPage("items"); }} />}
           {page === "quests" && <QuestBoard quests={quests} completed={completed} onToggle={toggleQuest} query={query} onClearQuery={() => setQuery("")} />}
           {page === "items" && <ItemCatalogue data={data} query={query} onQuery={setQuery} selectedItem={selectedItem} onSelect={setSelectedItem} />}
