@@ -2,11 +2,17 @@
 
 This package coordinates source-specific extraction adapters and emits the canonical knowledge-graph contracts. It does not contain Minecraft-loader, modpack-brand, or quest-system assumptions.
 
+## Modpack metadata discovery
+
+`discoverModpackMetadata` recognizes CurseForge `manifest.json` and Modrinth `modrinth.index.json` distribution manifests. It extracts pack name/slug, Minecraft version, and loader/version, with source evidence and diagnostics. It deliberately leaves `mods` empty: CurseForge project IDs and Modrinth file paths are not authoritative mod identifiers. Installed mod IDs and versions require inspecting the actual mod metadata inside JARs, which is a separate extraction adapter.
+
+The function is pure and accepts manifest text supplied by the host; it performs no filesystem or archive I/O. If a recognized manifest is incomplete, it returns diagnostics and no guessed identity.
+
 ## Adapter contract
 
 Each adapter declares a stable ID and version, identifies supported source descriptors, and returns normalized items, recipes, modpack identity, provenance, and diagnostics. Adapters should parse one source format or ecosystem boundary; they should not own graph construction or quest inference.
 
-The host supplies I/O through `ExtractionContext.readText`. This keeps the package independent of Node.js, browser APIs, archive libraries, and deployment-specific storage. The host must also supply `modpackIdentity`; the engine never guesses Minecraft, loader, or mod versions from resource namespaces.
+The host supplies I/O through `ExtractionContext.readText`. This keeps the package independent of Node.js, browser APIs, archive libraries, and deployment-specific storage. The host must also supply `modpackIdentity`; the engine never guesses pack or loader versions from resource namespaces.
 
 ## Existing planner JSON adapter
 
