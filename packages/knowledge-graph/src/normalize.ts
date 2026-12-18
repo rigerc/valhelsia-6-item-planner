@@ -37,7 +37,7 @@ export function normalizeItem(item: LegacyItemInput, evidence: SourceEvidence = 
     kind: isTag ? "tag" : "item",
     displayName: item.name,
     namespace,
-    modId: item.mod,
+    modId: isTag ? namespace : item.mod,
     tags: item.tags ?? [],
     evidence: [{ ...evidence }],
   };
