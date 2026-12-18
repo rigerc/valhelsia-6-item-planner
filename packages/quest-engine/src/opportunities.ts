@@ -113,9 +113,6 @@ export function discoverQuestOpportunities(
     const primaryObjectives = objectivesFor(viable[0]!);
     const alternativeCompletion = viable.slice(1).map(objectivesFor);
     const commonDependencies = commonRequiredDependencies(viable);
-    const prerequisites = commonDependencies
-      .filter((dependencyId) => quests.some((quest) => quest.id === questIdFor(dependencyId)))
-      .map((dependencyId) => ({ questId: questIdFor(dependencyId), relation: "all" as const }));
 
     const confidence = viable.reduce((sum, transition) => sum + clamp(transition.confidence), 0) / viable.length;
     const evidence = [...new Set(viable.flatMap((transition) => transition.evidenceSources))].sort();
@@ -129,7 +126,7 @@ export function discoverQuestOpportunities(
       progressionStage: `stage_${stage}`,
       difficulty: difficultyFor(stage, commonDependencies.length),
       objectives: primaryObjectives,
-      prerequisites,
+      prerequisites: [],
       ...(alternativeCompletion.length ? { alternativeCompletion } : {}),
       rewards: [],
       compatibility: {
@@ -143,6 +140,16 @@ export function discoverQuestOpportunities(
         evidence,
       },
     });
+  }
+
+  const generatedQuestIds = new Set(quests.map((quest) => quest.id));
+  for (const quest of quests) {
+    const outputId = quest.id.slice("opportunity.".length);
+    const dependencies = commonRequiredDependencies(transitionsByOutput.get(outputId) ?? []);
+    quest.prerequisites = dependencies
+      .map(questIdFor)
+      .filter((dependencyQuestId) => generatedQuestIds.has(dependencyQuestId))
+      .map((questId) => ({ questId, relation: "all" as const }));
   }
 
   return {
