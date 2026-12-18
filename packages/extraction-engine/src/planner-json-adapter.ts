@@ -67,17 +67,19 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
   }
 
   async extract(source: ExtractionSource, context: ExtractionContext): Promise<ExtractionResult> {
-    if (!context.readText) {
+    const readText = context.readText;
+    if (!readText) {
       throw new Error("PlannerJsonAdapter requires context.readText to be provided by the host application.");
     }
-    if (!context.modpackIdentity) {
+    const modpackIdentity = context.modpackIdentity;
+    if (!modpackIdentity) {
       throw new Error("PlannerJsonAdapter requires explicit modpackIdentity metadata; it will not infer pack or loader versions.");
     }
 
     const [itemsText, recipesText, tagsText] = await Promise.all([
-      context.readText(source, "items.json"),
-      context.readText(source, "recipes.json"),
-      context.readText(source, "tags.json"),
+      readText(source, "items.json"),
+      readText(source, "recipes.json"),
+      readText(source, "tags.json"),
     ]);
 
     const rawItems = parseJson<unknown>(itemsText, "items.json");
@@ -188,7 +190,7 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
     });
 
     return {
-      modpack: context.modpackIdentity,
+      modpack: modpackIdentity,
       items: [...itemsById.values()],
       recipes,
       evidence: [evidence("items.json"), evidence("recipes.json"), evidence("tags.json")],
