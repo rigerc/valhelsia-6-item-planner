@@ -102,7 +102,7 @@ function readZipDataFiles(archivePath: string, maxFiles: number, maxBytes: numbe
       });
       zipFile.on("entry", (entry) => {
         const name = entry.fileName.replace(/\\/g, "/");
-        const segments = name.split("/");
+        const segments: string[] = name.split("/");
         if (!name.startsWith("data/") || !name.toLowerCase().endsWith(".json") ||
             name.startsWith("/") || segments.some((segment) => segment === "..")) {
           zipFile.readEntry();
