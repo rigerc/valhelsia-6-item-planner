@@ -39,6 +39,8 @@ export interface KnowledgeRecipe {
   machineId?: string;
   inputs: IngredientReference[];
   outputs: IngredientReference[];
+  /** The primary result identifier from source formats where recipe IDs name outputs. */
+  primaryOutputId?: string;
   evidence: SourceEvidence[];
 }
 
