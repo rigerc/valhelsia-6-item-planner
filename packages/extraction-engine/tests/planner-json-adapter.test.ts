@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { ExtractionAdapterRegistry } from "../src/registry";
 import { PlannerJsonAdapter } from "../src/planner-json-adapter";
@@ -84,4 +85,19 @@ test("planner adapter rejects missing explicit modpack identity", async () => {
     () => new PlannerJsonAdapter().extract(source, context({ modpackIdentity: undefined })),
     /explicit modpackIdentity/,
   );
+});
+
+test("checked-in modpack exports are extracted without dropping recipes or tag references", async () => {
+  const realContext = context({
+    readText: async (_source, path) => readFile(new URL(`../../../${path}`, import.meta.url), "utf8"),
+  });
+  const result = await new PlannerJsonAdapter().extract(source, realContext);
+  const recipeIds = new Set(result.recipes.map((recipe) => recipe.id));
+
+  assert.equal(result.items.length, 17_398);
+  assert.equal(result.recipes.length, 20_187);
+  assert.equal(recipeIds.size, 20_187);
+  assert.ok(result.items.some((item) => item.kind === "unknown"));
+  assert.ok(result.diagnostics.some((issue) => issue.code === "tag-members-added-as-placeholders"));
+  assert.equal(result.diagnostics.some((issue) => issue.code === "invalid-item-record" || issue.code === "invalid-recipe-record"), false);
 });
