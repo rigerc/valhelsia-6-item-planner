@@ -39,8 +39,15 @@ The inference is intentionally conservative: "no recipe producer" means external
 
 The root npm configuration and TypeScript configuration type-check all package sources. GitHub Actions runs TypeScript checks and extraction regression tests on pushes and pull requests. Tests cover legacy dataset extraction, loader metadata formats, manifest discovery, datapack recipes/tags/loot tables/advancements, temporary on-disk instances, and progression graph inference.
 
-The repository still has no application source or raw quest-system extraction adapters. Static export files remain unchanged. The next work should expand source coverage and then build quest-opportunity discovery on top of the portable progression graph.
+The repository still has no application source or raw quest-system extraction adapters. Static export files remain unchanged. The quest engine now derives quest opportunities from the portable progression graph and validates canonical candidates against the source item and recipe catalogues.
 
 Do not remove or rewrite downstream planner/resolver behavior until the corresponding application source is present in this repository and covered by regression tests.
 
 KubeJS is intentionally out of scope; no KubeJS script execution or KubeJS-specific extraction is part of this architecture.
+
+
+## Quest opportunity discovery
+
+`discoverQuestOpportunities(dataset, progression?)` in `quest-engine` emits one canonical quest candidate per supported craftable output. It preserves multiple producing recipes as alternative completion paths, derives stable quest IDs, progression stages, difficulty, common prerequisites, compatibility metadata, evidence, and confidence. Unknown-stage outputs and outputs without validated item or recipe definitions are reported as diagnostics rather than silently promoted to quests.
+
+`validateCanonicalQuests(document, dataset)` checks objective targets, recipe references, prerequisite references, confidence values, and modpack/Minecraft-version compatibility. The generated candidates remain `suggested`; this package does not publish to or depend on any quest mod. Quest-mod integrations belong in future export adapters.
