@@ -143,9 +143,10 @@ export function discoverQuestOpportunities(
   }
 
   const generatedQuestIds = new Set(quests.map((quest) => quest.id));
+  const outputIdByQuestId = new Map([...transitionsByOutput.keys()].map((outputId) => [questIdFor(outputId), outputId] as const));
   for (const quest of quests) {
-    const outputId = quest.id.slice("opportunity.".length);
-    const dependencies = commonRequiredDependencies(transitionsByOutput.get(outputId) ?? []);
+    const outputId = outputIdByQuestId.get(quest.id);
+    const dependencies = commonRequiredDependencies(outputId ? transitionsByOutput.get(outputId) ?? [] : []);
     quest.prerequisites = dependencies
       .map(questIdFor)
       .filter((dependencyQuestId) => generatedQuestIds.has(dependencyQuestId))
