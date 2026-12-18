@@ -21,6 +21,7 @@ export interface LegacyRecipeInput {
   machine?: string;
   inputs: LegacyRecipeIngredientInput[];
   outputs: LegacyRecipeIngredientInput[];
+  canonicalId?: string;
 }
 
 const derivedEvidence: SourceEvidence = {
@@ -53,11 +54,12 @@ function normalizeIngredient(value: LegacyRecipeIngredientInput): IngredientRefe
 
 export function normalizeRecipe(recipe: LegacyRecipeInput, evidence: SourceEvidence = derivedEvidence): KnowledgeRecipe {
   return {
-    id: recipe.id,
+    id: recipe.canonicalId ?? recipe.id,
     type: recipe.type,
     ...(recipe.machine ? { machineId: recipe.machine } : {}),
     inputs: recipe.inputs.map(normalizeIngredient),
     outputs: recipe.outputs.map(normalizeIngredient),
+    primaryOutputId: recipe.id,
     evidence: [{ ...evidence, locator: evidence.locator ?? recipe.id }],
   };
 }
