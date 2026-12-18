@@ -16,6 +16,7 @@ function dataset(): KnowledgeDataset {
       { id: "planks", type: "crafting", inputs: [{ id: "minecraft:log", quantity: 1 }], outputs: [{ id: "minecraft:plank", quantity: 4 }], evidence },
       { id: "sticks", type: "crafting", inputs: [{ id: "minecraft:plank", quantity: 2 }], outputs: [{ id: "minecraft:stick", quantity: 4 }], evidence },
       { id: "tool", type: "crafting", inputs: [{ id: "minecraft:stick", quantity: 2 }, { id: "minecraft:plank", quantity: 3, alternatives: ["minecraft:log"] }], outputs: [{ id: "example:tool", quantity: 1 }], evidence },
+      { id: "alternative-path", type: "crafting", inputs: [{ id: "minecraft:stick", quantity: 1, alternatives: ["minecraft:log"] }], outputs: [{ id: "example:alt_result", quantity: 1 }], evidence },
       { id: "cycle-a", type: "crafting", inputs: [{ id: "example:cycle_b", quantity: 1 }], outputs: [{ id: "example:cycle_a", quantity: 1 }], evidence },
       { id: "cycle-b", type: "crafting", inputs: [{ id: "example:cycle_a", quantity: 1 }], outputs: [{ id: "example:cycle_b", quantity: 1 }], evidence },
     ],
@@ -29,6 +30,7 @@ test("infers increasing stages and preserves conjunctive inputs and alternatives
   assert.equal(stages.get("minecraft:plank"), 1);
   assert.equal(stages.get("minecraft:stick"), 2);
   assert.equal(stages.get("example:tool"), 3);
+  assert.equal(stages.get("example:alt_result"), 1, "an alternative input uses the earliest viable source stage");
   const tool = result.transitions.find((entry) => entry.recipeId === "tool")!;
   assert.equal(tool.dependencies.filter((entry) => entry.role === "required").length, 2);
   assert.equal(tool.dependencies.filter((entry) => entry.role === "alternative").length, 1);
