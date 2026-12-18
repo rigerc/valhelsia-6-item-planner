@@ -63,8 +63,8 @@ function parseForgeMetadata(input: ModJarMetadataInput, text: string, format: "f
     if (!id) continue;
     const dependencies: InstalledModDependency[] = [];
     for (const dependencySection of sections) {
-      if (!dependencySection.name.startsWith(`dependencies.${id}`)) continue;
-      const dependencyId = dependencySection.name.slice(`dependencies.${id}`.length).replace(/^\./, "");
+      if (dependencySection.name !== `dependencies.${id}`) continue;
+      const dependencyId = dependencySection.values.modId;
       if (!dependencyId) continue;
       dependencies.push({
         modId: dependencyId,
