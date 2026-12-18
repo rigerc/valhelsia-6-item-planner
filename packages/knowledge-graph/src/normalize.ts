@@ -28,7 +28,7 @@ const derivedEvidence: SourceEvidence = {
   confidence: 0.9,
 };
 
-export function normalizeItem(item: LegacyItemInput): KnowledgeItem {
+export function normalizeItem(item: LegacyItemInput, evidence: SourceEvidence = derivedEvidence): KnowledgeItem {
   const namespace = item.id.replace(/^#/, "").split(":")[0] || "minecraft";
   const isTag = item.id.startsWith("#");
   return {
@@ -38,7 +38,7 @@ export function normalizeItem(item: LegacyItemInput): KnowledgeItem {
     namespace,
     modId: item.mod,
     tags: item.tags ?? [],
-    evidence: [{ ...derivedEvidence }],
+    evidence: [{ ...evidence }],
   };
 }
 
@@ -51,13 +51,13 @@ function normalizeIngredient(value: LegacyRecipeIngredientInput): IngredientRefe
   };
 }
 
-export function normalizeRecipe(recipe: LegacyRecipeInput): KnowledgeRecipe {
+export function normalizeRecipe(recipe: LegacyRecipeInput, evidence: SourceEvidence = derivedEvidence): KnowledgeRecipe {
   return {
     id: recipe.id,
     type: recipe.type,
     ...(recipe.machine ? { machineId: recipe.machine } : {}),
     inputs: recipe.inputs.map(normalizeIngredient),
     outputs: recipe.outputs.map(normalizeIngredient),
-    evidence: [{ ...derivedEvidence, locator: recipe.id }],
+    evidence: [{ ...evidence, locator: evidence.locator ?? recipe.id }],
   };
 }
