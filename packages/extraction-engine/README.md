@@ -16,7 +16,9 @@ The host supplies I/O through `ExtractionContext.readText`. This keeps the packa
 - `recipes.json`: array of recipes with `id`, `type`, `inputs`, and `outputs`; optional `machine`, ingredient alternatives, and counts are preserved.
 - `tags.json`: object mapping tag IDs (for example `#forge:ingots/iron`) to arrays of item IDs.
 
-The adapter expands tag membership onto item records, normalizes recipe ingredients, records source-file provenance, and reports malformed records or missing tag members as diagnostics. It skips malformed individual rows rather than discarding an otherwise readable dataset; invalid JSON or an invalid top-level shape fails the extraction.
+The adapter expands tag membership onto item records, normalizes recipe ingredients, records row-level provenance, and reports malformed records as diagnostics. The source export has 20,187 recipe rows but uses output item IDs as recipe IDs, so multiple valid recipes can share the same source ID. The adapter creates deterministic fingerprint-based canonical recipe IDs, preserves the original value as `primaryOutputId`, and retains every recipe row. The export also omits 2,333 distinct items referenced by tags; the adapter preserves these as `unknown` item placeholders with lower-confidence tag-file evidence instead of dropping those relationships.
+
+It skips malformed individual rows rather than discarding an otherwise readable dataset; invalid JSON or an invalid top-level shape fails the extraction. The checked-in export currently has 15,065 item records, 20,187 recipe records, and 1,957 tag definitions. Structural inspection found no malformed item or recipe rows, no invalid recipe quantities, and no unresolved recipe item references.
 
 A host integration registers the adapter and provides a reader:
 
