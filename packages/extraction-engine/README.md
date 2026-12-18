@@ -46,3 +46,21 @@ It skips malformed individual rows rather than discarding an otherwise readable 
 - Preserves extraction diagnostics and source evidence.
 
 Filesystem discovery, archive reading, Minecraft loader manifests, and legacy application integration belong in adapters or host applications.
+
+## Datapack JSON extraction
+
+`extractDatapackFiles` is a pure JSON-resource extractor. It recognizes:
+
+- Recipes under both `data/<namespace>/recipe/` and `recipes/`.
+- Item tags under `data/<namespace>/tags/item/` and `tags/items/`.
+- Block tags under `tags/block/` and `tags/blocks/`.
+- Loot tables under `loot_tables/`.
+- Advancements under `advancements/`.
+
+Recipes are normalized to `KnowledgeRecipe`, including serializer type, ingredient counts, alternatives, tag references, and declared outputs. Tag definitions preserve values, optional-entry flags, replacement semantics, target kind, and evidence. Loot tables and advancements retain their parsed JSON definitions rather than flattening serializer-specific structures prematurely. Missing item definitions referenced by recipes or tags are represented as lower-confidence `unknown` knowledge items.
+
+The parser deliberately skips recipes without a statically declared output (for example, dynamic/special serializers) and emits diagnostics. It does not execute datapack functions or infer runtime-generated recipes. Duplicate resources and malformed JSON are reported with source locators.
+
+## Datapack host discovery
+
+The separate `packages/node-host` package exports `discoverDatapacksInInstance`. It discovers directory and ZIP datapacks under the instance-level `datapacks/` folder, `world/datapacks/`, and each `saves/<world>/datapacks/` folder. Additional roots can be supplied explicitly. It reads JSON resources below each pack's `data/` directory, with per-file size and per-pack file-count limits; ZIP entries are not extracted to disk.
