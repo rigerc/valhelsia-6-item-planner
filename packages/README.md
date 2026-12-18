@@ -51,3 +51,25 @@ KubeJS is intentionally out of scope; no KubeJS script execution or KubeJS-speci
 `discoverQuestOpportunities(dataset, progression?)` in `quest-engine` emits one canonical quest candidate per supported craftable output. It preserves multiple producing recipes as alternative completion paths, derives stable quest IDs, progression stages, difficulty, common prerequisites, compatibility metadata, evidence, and confidence. Unknown-stage outputs and outputs without validated item or recipe definitions are reported as diagnostics rather than silently promoted to quests.
 
 `validateCanonicalQuests(document, dataset)` checks objective targets, recipe references, prerequisite references, confidence values, and modpack/Minecraft-version compatibility. The generated candidates remain `suggested`; this package does not publish to or depend on any quest mod. Quest-mod integrations belong in future export adapters.
+
+
+## Portable JSON quest export
+
+The `quest-export` package provides a modpack- and quest-system-neutral JSON boundary:
+
+- `exportQuestJson(document, { indent? })` serializes a canonical quest document using schema version `1.0`. Indentation defaults to two spaces; set it to zero for compact output.
+- `importQuestJson(json)` parses and checks the canonical document shape and schema version.
+- `assertCanonicalDocument(value)` exposes the same lightweight structural boundary check.
+
+Example:
+
+```ts
+import { exportQuestJson } from "../quest-export";
+
+const json = exportQuestJson({
+  schemaVersion: "1.0",
+  quests: opportunities.quests,
+});
+```
+
+The JSON exporter deliberately preserves canonical data, including alternative completion paths, evidence, confidence, compatibility, prerequisites, and rewards. It does not silently rewrite identifiers or translate to a quest-mod format. Structural checks are not a substitute for pack-aware validation; call `validateCanonicalQuests(document, dataset)` before exporting when the source dataset is available. Consumer-specific formats belong in future adapters.
