@@ -1,27 +1,48 @@
-import type { Item } from "../../../src/types/item";
-import type { Recipe } from "../../../src/types/recipe";
 import type { IngredientReference, KnowledgeItem, KnowledgeRecipe, SourceEvidence } from "./schema";
+
+/** Structural input contract matching the legacy planner's extracted item shape. */
+export interface LegacyItemInput {
+  id: string;
+  name: string;
+  mod: string;
+  tags?: string[];
+}
+
+/** Structural input contract matching the legacy planner's extracted recipe shape. */
+export interface LegacyRecipeIngredientInput {
+  item: string;
+  count: number;
+  alternatives?: string[];
+}
+
+export interface LegacyRecipeInput {
+  id: string;
+  type: string;
+  machine?: string;
+  inputs: LegacyRecipeIngredientInput[];
+  outputs: LegacyRecipeIngredientInput[];
+}
 
 const derivedEvidence: SourceEvidence = {
   source: "existing-planner-dataset",
   confidence: 0.9,
 };
 
-export function normalizeItem(item: Item): KnowledgeItem {
-  const [namespace = "minecraft"] = item.id.split(":");
+export function normalizeItem(item: LegacyItemInput): KnowledgeItem {
+  const namespace = item.id.replace(/^#/, "").split(":")[0] || "minecraft";
   const isTag = item.id.startsWith("#");
   return {
     id: item.id,
     kind: isTag ? "tag" : "item",
     displayName: item.name,
-    namespace: isTag ? (item.id.slice(1).split(":")[0] ?? namespace) : namespace,
+    namespace,
     modId: item.mod,
     tags: item.tags ?? [],
     evidence: [{ ...derivedEvidence }],
   };
 }
 
-function normalizeIngredient(value: { item: string; count: number; alternatives?: string[] }): IngredientReference {
+function normalizeIngredient(value: LegacyRecipeIngredientInput): IngredientReference {
   return {
     id: value.item,
     quantity: value.count,
@@ -30,11 +51,11 @@ function normalizeIngredient(value: { item: string; count: number; alternatives?
   };
 }
 
-export function normalizeRecipe(recipe: Recipe): KnowledgeRecipe {
+export function normalizeRecipe(recipe: LegacyRecipeInput): KnowledgeRecipe {
   return {
     id: recipe.id,
     type: recipe.type,
-    machineId: recipe.machine,
+    ...(recipe.machine ? { machineId: recipe.machine } : {}),
     inputs: recipe.inputs.map(normalizeIngredient),
     outputs: recipe.outputs.map(normalizeIngredient),
     evidence: [{ ...derivedEvidence, locator: recipe.id }],
