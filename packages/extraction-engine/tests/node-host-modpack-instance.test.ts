@@ -10,11 +10,12 @@ import { discoverModpackInstance } from "../../node-host/src/modpack-instance";
 
 async function writeJar(filePath: string, entries: Record<string, string>): Promise<void> {
   const zip = new yazl.ZipFile();
+  const output = pipeline(zip.outputStream, createWriteStream(filePath));
   for (const [entryPath, content] of Object.entries(entries)) {
     zip.addBuffer(Buffer.from(content), entryPath);
   }
   zip.end();
-  await pipeline(zip.outputStream, createWriteStream(filePath));
+  await output;
 }
 
 test("discovers instance manifest and installed Fabric JAR metadata from disk", async () => {
