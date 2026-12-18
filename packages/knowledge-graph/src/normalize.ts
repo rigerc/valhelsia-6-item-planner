@@ -8,7 +8,7 @@ const derivedEvidence: SourceEvidence = {
 };
 
 export function normalizeItem(item: Item): KnowledgeItem {
-  const [namespace = "minecraft", ...path] = item.id.split(":");
+  const [namespace = "minecraft"] = item.id.split(":");
   const isTag = item.id.startsWith("#");
   return {
     id: item.id,
