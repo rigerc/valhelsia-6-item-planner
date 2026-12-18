@@ -51,7 +51,7 @@ export function validateCanonicalQuests(
       if ((objective.type === "item_obtain" || objective.type === "item_craft") && !itemIds.has(objective.target)) {
         issues.push({ code: "unsupported-item-target", path: `${objectivePath}.target`, message: `Item target ${objective.target} is not present in the validated item catalogue.`, severity: "error" });
       }
-      if (objective.type === "recipe_unlock" && !recipeIds.has(objective.target)) {
+      if ((objective.type === "recipe_unlock" || objective.type === "recipe_craft") && !recipeIds.has(objective.target)) {
         issues.push({ code: "unsupported-recipe-target", path: `${objectivePath}.target`, message: `Recipe target ${objective.target} is not present in the validated recipe catalogue.`, severity: "error" });
       }
     };
