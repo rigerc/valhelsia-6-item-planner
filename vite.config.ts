@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { resolve } from "node:path";
+import { isAbsolute } from "node:path";
 import { discoverDatapacksInInstance, discoverModpackInstance } from "./packages/node-host/src/index";
 
 function localModpackHost(): Plugin {
@@ -27,7 +27,7 @@ function localModpackHost(): Plugin {
           return;
         }
         const requestedPath = (payload as { path: string }).path.trim();
-        if (!resolve(requestedPath).startsWith("/") && !/^[A-Za-z]:[\\/]/.test(requestedPath)) {
+        if (!isAbsolute(requestedPath)) {
           response.writeHead(400, { "content-type": "application/json" });
           response.end(JSON.stringify({ error: "Enter an absolute filesystem path." }));
           return;
