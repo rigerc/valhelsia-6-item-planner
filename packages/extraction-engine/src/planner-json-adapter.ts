@@ -127,7 +127,7 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
         });
         return [];
       }
-      return [normalizeItem({ ...entry, tags: [...new Set(itemTags.get(entry.id) ?? entry.tags ?? [])] }, evidence("items.json"))];
+      return [normalizeItem({ ...entry, tags: [...new Set(itemTags.get(entry.id) ?? entry.tags ?? [])] }, evidence(`items.json[${index}]`))];
     });
 
     const itemsById = new Map(items.map((item) => [item.id, item]));
@@ -184,7 +184,7 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
       const occurrence = recipeFingerprints.get(baseId) ?? 0;
       recipeFingerprints.set(baseId, occurrence + 1);
       const canonicalId = occurrence === 0 ? baseId : `${baseId}-${occurrence + 1}`;
-      return [normalizeRecipe({ ...entry, canonicalId }, evidence("recipes.json"))];
+      return [normalizeRecipe({ ...entry, canonicalId }, evidence(`recipes.json[${index}]`))];
     });
 
     return {
