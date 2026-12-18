@@ -1,11 +1,11 @@
 # Domain packages
 
-This repository is being extended from exported modpack datasets into a reusable, modpack-agnostic quest-intelligence system. The checked-in datasets remain the initial regression fixture; domain and host packages now provide the extraction foundation.
+This repository is being extended from exported modpack datasets into a reusable, modpack-agnostic quest-intelligence system. The checked-in datasets remain the initial regression fixture; domain and host packages provide the extraction foundation.
 
 ## Boundaries
 
 - `extraction-engine` coordinates source-specific adapters and emits canonical knowledge data. It does not own filesystem discovery.
-- `knowledge-graph` owns normalized modpack entities, recipes, provenance, and validation.
+- `knowledge-graph` owns normalized modpack entities, recipes, provenance, validation, and inferred progression graphs.
 - `quest-engine` owns canonical quest contracts and quest intelligence. It must not depend on FTB Quests, Better Questing, or any other consumer.
 - `node-host` owns Node filesystem and ZIP/JAR access for inspecting local Minecraft instances.
 - `quest-export` is a planned package for JSON serialization, REST exposure, and downstream adapters.
@@ -23,10 +23,24 @@ The Node host provides `discoverModpackInstance(instanceDirectory)` for manifest
 
 The extraction engine remains runtime-neutral. ZIP/filesystem I/O is isolated in `node-host`; parsing and canonical contracts remain in domain packages. Datapack loot tables and advancements retain their structured JSON definitions until their semantics can be normalized without losing serializer-specific information. When no supported pack manifest exists, the host returns installed mod metadata separately and does not fabricate a modpack identity.
 
+## Progression inference
+
+`inferProgression(dataset)` in `knowledge-graph` derives a portable graph from canonical recipe inputs and outputs:
+
+- Item nodes include inferred zero-based stages, producer recipe IDs, and whether no crafting producer was found.
+- Recipe transitions retain all required inputs, explicit alternatives, output quantities, source evidence, and a confidence score.
+- Multiple recipes that produce an item are treated as alternative production paths; ingredients within one recipe remain conjunctive requirements.
+- Strongly connected recipe dependencies are marked with an unknown stage and warning diagnostics instead of receiving misleading stage numbers.
+- Missing item definitions are retained as dependency nodes and reported, not silently discarded.
+
+The inference is intentionally conservative: "no recipe producer" means externally obtainable relative to the extracted recipe set, not proof of a world-generation or loot source. The output is a versioned data contract and does not know which quest system, if any, consumes it.
+
 ## Verification
 
-The root npm configuration and TypeScript configuration type-check all package sources. GitHub Actions runs TypeScript checks and extraction regression tests on pushes and pull requests. Tests cover legacy dataset extraction, loader metadata formats, manifest discovery, datapack recipes/tags/loot tables/advancements, and temporary on-disk instances with generated JAR and datapack ZIP fixtures.
+The root npm configuration and TypeScript configuration type-check all package sources. GitHub Actions runs TypeScript checks and extraction regression tests on pushes and pull requests. Tests cover legacy dataset extraction, loader metadata formats, manifest discovery, datapack recipes/tags/loot tables/advancements, temporary on-disk instances, and progression graph inference.
 
-The repository still has no application source or raw quest-system extraction adapters. Static export files remain unchanged. The next work should build on the host's discovered mod inventory to add datapack extraction and then KubeJS-aware extraction, while keeping dynamic/script-derived definitions confidence-aware.
+The repository still has no application source or raw quest-system extraction adapters. Static export files remain unchanged. The next work should expand source coverage and then build quest-opportunity discovery on top of the portable progression graph.
 
 Do not remove or rewrite downstream planner/resolver behavior until the corresponding application source is present in this repository and covered by regression tests.
+
+KubeJS is intentionally out of scope; no KubeJS script execution or KubeJS-specific extraction is part of this architecture.
