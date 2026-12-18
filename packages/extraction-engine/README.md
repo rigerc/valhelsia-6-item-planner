@@ -2,11 +2,22 @@
 
 This package coordinates source-specific extraction adapters and emits the canonical knowledge-graph contracts. It does not contain Minecraft-loader, modpack-brand, or quest-system assumptions.
 
+## Installed mod JAR metadata
+
+`discoverInstalledMods` normalizes metadata supplied by the host from JAR entries:
+
+- Forge: `META-INF/mods.toml`
+- NeoForge: `META-INF/neoforge.mods.toml`
+- Fabric: `fabric.mod.json`
+- Quilt: `quilt.mod.json`
+
+It returns a `mods` array directly assignable to `ModpackIdentity.mods`, plus richer metadata (display name, source format, archive locator, and declared dependencies), provenance, and diagnostics. Duplicate mod IDs are not silently merged: the first definition is retained and a warning identifies duplicates or version conflicts.
+
+This parser is intentionally pure. The host must enumerate JAR files, open ZIP archives, and pass the contents of supported metadata entries as `ModJarMetadataInput`. No ZIP implementation or Node filesystem dependency is embedded in the domain package. The Forge/NeoForge TOML reader handles scalar fields and the section forms used for mod declarations and dependency tables; it is not a general-purpose TOML parser.
+
 ## Modpack metadata discovery
 
-`discoverModpackMetadata` recognizes CurseForge `manifest.json` and Modrinth `modrinth.index.json` distribution manifests. It extracts pack name/slug, Minecraft version, and loader/version, with source evidence and diagnostics. It deliberately leaves `mods` empty: CurseForge project IDs and Modrinth file paths are not authoritative mod identifiers. Installed mod IDs and versions require inspecting the actual mod metadata inside JARs, which is a separate extraction adapter.
-
-The function is pure and accepts manifest text supplied by the host; it performs no filesystem or archive I/O. If a recognized manifest is incomplete, it returns diagnostics and no guessed identity.
+`discoverModpackMetadata` recognizes CurseForge `manifest.json` and Modrinth `modrinth.index.json` distribution manifests. It extracts pack name/slug, Minecraft version, and loader/version, with source evidence and diagnostics. It deliberately leaves `mods` empty: distribution project IDs and file paths are not authoritative installed mod identities. Use `discoverInstalledMods` on actual JAR metadata to populate that inventory.
 
 ## Adapter contract
 
@@ -26,33 +37,6 @@ The adapter expands tag membership onto item records, normalizes recipe ingredie
 
 It skips malformed individual rows rather than discarding an otherwise readable dataset; invalid JSON or an invalid top-level shape fails the extraction. The checked-in export currently has 15,065 item records, 20,187 recipe records, and 1,957 tag definitions. Structural inspection found no malformed item or recipe rows, no invalid recipe quantities, and no unresolved recipe item references.
 
-A host integration registers the adapter and provides a reader:
-
-```ts
-const registry = new ExtractionAdapterRegistry();
-registry.register(new PlannerJsonAdapter());
-
-const run = await runExtraction(registry, {
-  sources: [{
-    id: "pack-export",
-    kind: "directory",
-    location: "/data/valhelsia-export",
-    format: "planner-json-v1",
-  }],
-  options: {},
-  modpackIdentity: {
-    id: "example-pack",
-    name: "Example Pack",
-    minecraftVersion: "1.20.1",
-    loader: { id: "forge", version: "47.2.0" },
-    mods: [],
-  },
-  readText: async (_source, relativePath) => hostFileReader(relativePath),
-});
-```
-
-The example's identity and reader are host-supplied placeholders, not metadata inferred by the adapter.
-
 ## Pipeline behavior
 
 - Resolves exactly one adapter for each source.
@@ -61,4 +45,4 @@ The example's identity and reader are host-supplied placeholders, not metadata i
 - Retains the first definition when duplicate IDs conflict and emits a warning.
 - Preserves extraction diagnostics and source evidence.
 
-Filesystem discovery, archive reading, Minecraft loader manifests, and legacy application integration belong in adapters or host applications, not in this orchestration layer.
+Filesystem discovery, archive reading, Minecraft loader manifests, and legacy application integration belong in adapters or host applications.
