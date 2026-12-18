@@ -132,7 +132,7 @@ export class PlannerJsonAdapter implements ExtractionAdapter {
       return [normalizeItem({ ...entry, tags: [...new Set(itemTags.get(entry.id) ?? entry.tags ?? [])] }, evidence(`items.json[${index}]`))];
     });
 
-    const itemsById = new Map(items.map((item) => [item.id, item]));
+    const itemsById = new Map(items.map((item) => [item.id, item] as const));
     const missingTagMembers = new Set<string>();
     for (const members of validTags.values()) {
       for (const member of members) {
