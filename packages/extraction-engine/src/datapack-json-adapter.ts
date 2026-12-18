@@ -10,6 +10,7 @@ export interface DatapackTagDefinition {
   id: string;
   values: Array<{ id: string; required: boolean; tag: boolean }>;
   replace: boolean;
+  target: "item" | "block";
   evidence: SourceEvidence[];
 }
 export interface DatapackJsonDefinition {
@@ -37,27 +38,25 @@ function parseRecord(text: string): JsonRecord | undefined {
 function resourceId(namespace: string, value: string): string {
   return value.includes(":") ? value : namespace + ":" + value;
 }
-function idFromDataPath(filePath: string, kind: "recipes" | "recipe" | "items" | "item" | "loot_tables" | "advancements"): string | undefined {
-  const match = filePath.match(/^data\/([^/]+)\/(?:recipes|recipe|tags\/items|tags\/item|loot_tables|advancements)\/(.+)\.json$/);
-  if (!match) return undefined;
-  const namespace = match[1];
-  const relative = match[2];
-  return kind === "items" || kind === "item" ? "#" + namespace + ":" + relative : namespace + ":" + relative;
-}
 function evidence(sourceId: string, packPath: string, filePath: string, confidence = 1): SourceEvidence {
   return { source: sourceId, locator: packPath + "!" + filePath, confidence };
 }
 interface IngredientChoice { id: string; tag: boolean; }
 function parseIngredient(value: unknown, namespace: string): IngredientChoice[] {
-  if (Array.isArray(value)) return value.flatMap((entry) => parseIngredient(entry, namespace));
+  if (typeof value === "string") {
+    const isTag = value.startsWith("#");
+    return [{ id: (isTag ? "#" : "") + resourceId(namespace, isTag ? value.slice(1) : value), tag: isTag }];
+  }
   if (!isRecord(value)) return [];
   const item = typeof value.item === "string" ? value.item : undefined;
   const tag = typeof value.tag === "string" ? value.tag : undefined;
   const many = Array.isArray(value.items) ? value.items.filter((entry): entry is string => typeof entry === "string") : [];
   if (item) return [{ id: resourceId(namespace, item), tag: false }];
   if (tag) return [{ id: "#" + resourceId(namespace, tag), tag: true }];
-  if (many.length) return many.map((id) => ({ id: resourceId(namespace, id), tag: false }));
-  return [];
+  return many.map((rawId) => {
+    const isTag = rawId.startsWith("#");
+    return { id: (isTag ? "#" : "") + resourceId(namespace, isTag ? rawId.slice(1) : rawId), tag: isTag };
+  });
 }
 function parseOutput(value: unknown, namespace: string): { id: string; quantity: number }[] {
   if (Array.isArray(value)) return value.flatMap((entry) => parseOutput(entry, namespace));
@@ -92,7 +91,7 @@ export function extractDatapackFiles(packs: DatapackFileInput[]): DatapackExtrac
 
   for (const pack of packs) {
     for (const [filePath, text] of Object.entries(pack.files).sort(([a], [b]) => a.localeCompare(b))) {
-      const tagMatch = filePath.match(/^data\/([^/]+)\/tags\/(?:items|item)\/(.+)\.json$/);
+      const tagMatch = filePath.match(/^data\/([^/]+)\/tags\/(items|item|blocks|block)\/(.+)\.json$/);
       const recipeMatch = filePath.match(/^data\/([^/]+)\/recipes?\/(.+)\.json$/);
       const lootMatch = filePath.match(/^data\/([^/]+)\/loot_tables\/(.+)\.json$/);
       const advancementMatch = filePath.match(/^data\/([^/]+)\/advancements\/(.+)\.json$/);
@@ -106,7 +105,7 @@ export function extractDatapackFiles(packs: DatapackFileInput[]): DatapackExtrac
       evidenceRecords.push(sourceEvidence);
 
       if (tagMatch) {
-        const id = "#" + tagMatch[1] + ":" + tagMatch[2];
+        const id = "#" + tagMatch[1] + ":" + tagMatch[3];
         const rawValues = Array.isArray(parsed.values) ? parsed.values : [];
         const values: DatapackTagDefinition["values"] = [];
         for (const rawValue of rawValues) {
@@ -122,7 +121,7 @@ export function extractDatapackFiles(packs: DatapackFileInput[]): DatapackExtrac
           if (isTag) addTagNode(items, valueId, sourceEvidence);
           else addUnknownItem(items, valueId, sourceEvidence);
         }
-        const definition: DatapackTagDefinition = { id, values, replace: parsed.replace === true, evidence: [{ ...sourceEvidence }] };
+        const definition: DatapackTagDefinition = { id, values, replace: parsed.replace === true, target: tagMatch[2] === "blocks" || tagMatch[2] === "block" ? "block" : "item", evidence: [{ ...sourceEvidence }] };
         const existing = tags.get(id);
         if (existing) {
           diagnostics.push({ code: "duplicate-datapack-tag", message: "Tag " + id + " is defined by multiple datapack files; the later definition is retained with replacement semantics preserved.", severity: "warning", sourceId: pack.sourceId, locator: pack.packPath + "!" + filePath });
@@ -140,10 +139,31 @@ export function extractDatapackFiles(packs: DatapackFileInput[]): DatapackExtrac
           diagnostics.push({ code: "recipe-type-missing", message: "Recipe " + id + " has no serializer type and was skipped.", severity: "warning", sourceId: pack.sourceId, locator: pack.packPath + "!" + filePath });
           continue;
         }
-        const ingredientValues: unknown[] = [];
-        if (Array.isArray(parsed.ingredients)) ingredientValues.push(...parsed.ingredients);
-        if (isRecord(parsed.key)) ingredientValues.push(...Object.values(parsed.key));
-        const inputs = ingredientValues.flatMap((value) => parseIngredient(value, namespace));
+        const ingredientValues: Array<{ value: unknown; quantity: number }> = [];
+        if (Array.isArray(parsed.ingredients)) {
+          ingredientValues.push(...parsed.ingredients.map((value) => ({ value, quantity: 1 })));
+        } else if (isRecord(parsed.key)) {
+          const counts = new Map<string, number>();
+          if (Array.isArray(parsed.pattern)) {
+            for (const row of parsed.pattern) if (typeof row === "string") {
+              for (const symbol of row.split("")) if (symbol !== " ") counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+            }
+          }
+          for (const [symbol, value] of Object.entries(parsed.key)) {
+            ingredientValues.push({ value, quantity: Math.max(1, counts.get(symbol) ?? 1) });
+          }
+        }
+        const inputs = ingredientValues.flatMap(({ value, quantity }) => {
+          const choices = parseIngredient(value, namespace);
+          if (choices.length === 0) return [];
+          const primary = choices[0];
+          return [{
+            id: primary.id,
+            quantity,
+            ...(primary.tag ? { isTag: true } : {}),
+            ...(choices.length > 1 ? { alternatives: choices.slice(1).map((choice) => choice.id) } : {}),
+          }];
+        });
         const rawResult = parsed.result ?? parsed.results;
         const outputs = parseOutput(rawResult, namespace);
         if (outputs.length === 0) {
@@ -154,12 +174,16 @@ export function extractDatapackFiles(packs: DatapackFileInput[]): DatapackExtrac
           diagnostics.push({ code: "recipe-inputs-missing", message: "Recipe " + id + " has no statically recognized ingredients.", severity: "info", sourceId: pack.sourceId, locator: pack.packPath + "!" + filePath });
         }
         for (const ingredient of inputs) {
-          if (ingredient.tag) addTagNode(items, ingredient.id, sourceEvidence);
+          if (ingredient.isTag) addTagNode(items, ingredient.id, sourceEvidence);
           else addUnknownItem(items, ingredient.id, sourceEvidence);
+          for (const alternative of ingredient.alternatives ?? []) {
+            if (alternative.startsWith("#")) addTagNode(items, alternative, sourceEvidence);
+            else addUnknownItem(items, alternative, sourceEvidence);
+          }
         }
         for (const output of outputs) addUnknownItem(items, output.id, sourceEvidence);
         const recipe: KnowledgeRecipe = {
-          id, type, inputs: inputs.map((entry) => ({ id: entry.id, quantity: 1, ...(entry.tag ? { isTag: true } : {}) })),
+          id, type, inputs,
           outputs: outputs.map((entry) => ({ id: entry.id, quantity: entry.quantity })),
           evidence: [{ ...sourceEvidence }],
         };
