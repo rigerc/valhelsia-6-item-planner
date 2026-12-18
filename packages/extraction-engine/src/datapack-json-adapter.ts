@@ -43,6 +43,7 @@ function evidence(sourceId: string, packPath: string, filePath: string, confiden
 }
 interface IngredientChoice { id: string; tag: boolean; }
 function parseIngredient(value: unknown, namespace: string): IngredientChoice[] {
+  if (Array.isArray(value)) return value.flatMap((entry) => parseIngredient(entry, namespace));
   if (typeof value === "string") {
     const isTag = value.startsWith("#");
     return [{ id: (isTag ? "#" : "") + resourceId(namespace, isTag ? value.slice(1) : value), tag: isTag }];
