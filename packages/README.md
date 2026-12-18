@@ -18,7 +18,9 @@ The host must inject file-reading behavior and explicit modpack/loader metadata.
 
 ## Integration and verification status
 
-These packages are domain modules, not yet configured as separately published npm workspaces. The current repository snapshot has no root build configuration or CI workflow, so TypeScript compilation and automated test execution cannot yet be run here. The static export files are preserved unchanged.
+These packages are domain modules, not yet configured as separately published npm workspaces. A root TypeScript configuration and npm scripts now type-check the package sources, and GitHub Actions runs the type-check plus adapter regression tests on pushes and pull requests. The first fixture tests cover duplicate-output recipe preservation, tag-member placeholders, explicit modpack identity, and extraction-pipeline integration. The static export files are preserved unchanged.
+
+The repository still has no application source or raw modpack extraction scripts. The new CI workflow is configured, but its first run must complete before the branch can be described as CI-verified.
 
 ## Next migration steps
 
